@@ -1,0 +1,21 @@
+# secrets
+.env
+**/.env
+
+# python
+__pycache__/
+.pytest_cache/
+venv/
+.venv/
+
+# dbt
+aeroflow_analytics/target/
+aeroflow_analytics/logs/
+aeroflow_analytics/dbt_packages/
+.user.yml
+
+# generated data
+aeroflow_elt/data/
+aeroflow_lake/lake/
+aeroflow_stream/lake/
+*.part

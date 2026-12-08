@@ -1,0 +1,14 @@
+# Connection to the same PostgreSQL database as Parts 1-3.
+# The values come from the .env file (run_dbt.py loads it), so no password is written here.
+aeroflow:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('PGHOST', 'localhost') }}"
+      port: "{{ env_var('PGPORT', '5432') | int }}"
+      dbname: "{{ env_var('PGDATABASE', 'aeroflow') }}"
+      user: "{{ env_var('PGUSER', 'postgres') }}"
+      password: "{{ env_var('PGPASSWORD') | as_text }}"
+      schema: analytics
+      threads: 4

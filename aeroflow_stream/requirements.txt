@@ -1,0 +1,4 @@
+psycopg[binary]>=3.1
+requests>=2.28
+kafka-python>=2.1
+pytest

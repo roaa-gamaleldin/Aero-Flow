@@ -1,0 +1,46 @@
+version: 2
+sources:
+  - name: core
+    description: Curated operational data (Parts 1 and 2) in PostgreSQL
+    schema: core
+    tables:
+      - name: flights
+        description: Real BTS flights + simulated flights
+        columns:
+          - name: flight_id
+            tests: [unique, not_null]
+      - name: airports
+      - name: countries
+      - name: airlines
+      - name: routes
+      - name: aircraft
+      - name: flight_statuses
+      - name: delay_reasons
+      - name: flight_events
+      - name: passengers
+      - name: loyalty_tiers
+      - name: bookings
+      - name: complaints
+      - name: complaint_categories
+      - name: alerts
+      - name: gates
+      - name: terminals
+      - name: gate_assignments
+  - name: lakehouse
+    description: >
+      Curated Lakehouse tables published by Spark (Part 4, sql/40_publish.sql).
+      Flights, airports and streaming events come from here (PDF flow: Lake -> Analytics).
+    schema: lakehouse
+    tables:
+      - name: fact_flights
+        columns:
+          - name: flight_id
+            tests: [unique, not_null]
+      - name: dim_airport
+      - name: fact_flight_events
+      - name: agg_airport_daily
+  - name: stream
+    description: Real-time aggregates written by Spark (Part 3)
+    schema: stream
+    tables:
+      - name: airport_delay_15m

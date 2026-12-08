@@ -1,0 +1,93 @@
+# AeroFlow - Part 4: Data Lake / Lakehouse
+#
+#   docker compose run --rm lake                      build the lake (raw -> processed -> curated) on ./lake
+#   docker compose run --rm lake 98_lake_demo.sql     run one SQL file
+#
+#   Optional real HDFS (extra download ~1.2 GB):
+#   docker compose --profile hdfs up -d namenode datanode
+#   docker compose --profile hdfs run --rm lake-hdfs
+#
+# Uses the same Spark image as Part 3 (already downloaded). The first run downloads
+# two small libraries (PostgreSQL JDBC driver + Apache Iceberg, ~45 MB), kept in a volume.
+# PostgreSQL stays on your computer; the container reaches it at host.docker.internal.
+# Database settings come from the .env file in this folder.
+
+x-spark: &spark
+  image: apache/spark:3.5.7-python3
+  user: root
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  volumes:
+    - ./spark:/app/spark
+    - ./sql:/app/sql
+    - ./lake:/lake
+    - ../aeroflow_stream/lake/bronze:/lake/bronze:ro      # streaming events written by Part 3 (same path Spark used there)
+    - ivy-cache:/root/.ivy2
+  environment: &spark-env
+    PG_HOST: ${PG_HOST_FOR_DOCKER:-host.docker.internal}
+    PGPORT: ${PGPORT:-5432}
+    PGDATABASE: ${PGDATABASE:-aeroflow}
+    PGUSER: ${PGUSER:-postgres}
+    PGPASSWORD: ${PGPASSWORD}
+    LAKE_ROOT: file:///lake
+  entrypoint:
+    - /opt/spark/bin/spark-submit
+    - --master
+    - local[*]
+    - --driver-memory
+    - 3g
+    - --conf
+    - spark.driver.extraJavaOptions=-Dlog4j.configurationFile=/app/spark/log4j2.properties
+    - --conf
+    - spark.jars.ivy=/root/.ivy2
+    - --packages
+    - org.postgresql:postgresql:42.7.4,org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.6.1
+    - /app/spark/lake_job.py
+
+services:
+  lake:
+    <<: *spark
+    container_name: aeroflow-lake
+
+  # ---------------------------------------------------------------- optional HDFS
+  lake-hdfs:
+    <<: *spark
+    profiles: ["hdfs"]
+    environment:
+      <<: *spark-env
+      LAKE_ROOT: hdfs://namenode:8020/aeroflow
+    depends_on: [namenode, datanode]
+
+  namenode:
+    image: apache/hadoop:3.4.1
+    profiles: ["hdfs"]
+    container_name: aeroflow-namenode
+    hostname: namenode
+    command: ["hdfs", "namenode"]
+    user: root
+    ports: ["9870:9870"]                 # HDFS web UI: http://localhost:9870
+    environment: &hadoop-env
+      ENSURE_NAMENODE_DIR: /hdfs/name                  # formatted automatically the first time
+      HDFS-SITE.XML_dfs.namenode.name.dir: /hdfs/name
+      HDFS-SITE.XML_dfs.datanode.data.dir: /hdfs/data
+      CORE-SITE.XML_fs.defaultFS: hdfs://namenode:8020
+      HDFS-SITE.XML_dfs.replication: "1"
+      HDFS-SITE.XML_dfs.permissions.enabled: "false"
+      HDFS-SITE.XML_dfs.namenode.rpc-bind-host: 0.0.0.0
+    volumes: ["hdfs-name:/hdfs"]
+
+  datanode:
+    image: apache/hadoop:3.4.1
+    profiles: ["hdfs"]
+    container_name: aeroflow-datanode
+    hostname: datanode
+    command: ["hdfs", "datanode"]
+    user: root
+    environment: *hadoop-env
+    volumes: ["hdfs-data:/hdfs"]
+    depends_on: [namenode]
+
+volumes:
+  ivy-cache:
+  hdfs-name:
+  hdfs-data:

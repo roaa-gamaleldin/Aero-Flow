@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AeroFlow · Global Airport Data Platform</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%2322d3ee' d='M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z'/></svg>">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="AeroFlow home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
+      <span>Aero<b>Flow</b></span>
+    </a>
+    <nav class="nav" id="nav">
+      <a href="#home" data-i18n="nav.home"></a>
+      <a href="#board" data-i18n="nav.board"></a>
+      <a href="#network" data-i18n="nav.network"></a>
+      <a href="#weather" data-i18n="nav.weather"></a>
+      <a href="#analytics" data-i18n="nav.analytics"></a>
+      <a href="#quality" data-i18n="nav.quality"></a>
+      <a href="#ops" data-i18n="nav.ops" class="nav-ops"></a>
+    </nav>
+    <div class="top-actions">
+      <span class="live-dot" title="Live"><i></i><span id="clock">--:--</span> UTC</span>
+      <button class="ghost" id="langBtn" type="button">عربي</button>
+      <button class="primary" id="loginBtn" type="button" data-i18n="auth.login"></button>
+      <div class="user-chip hidden" id="userChip">
+        <span id="userName"></span><em id="userRole"></em>
+        <button class="ghost small" id="logoutBtn" type="button" data-i18n="auth.logout"></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app" tabindex="-1"></main>
+
+  <footer class="footer">
+    <div><b>AeroFlow</b> · <span data-i18n="footer.text"></span></div>
+    <div class="muted" data-i18n="footer.team"></div>
+  </footer>
+
+  <div class="modal hidden" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <form class="modal-card" id="loginForm" novalidate>
+      <h3 id="loginTitle" data-i18n="auth.title"></h3>
+      <p class="muted" data-i18n="auth.subtitle"></p>
+      <label><span data-i18n="auth.email"></span><input id="email" type="email" autocomplete="username" required></label>
+      <label><span data-i18n="auth.password"></span><input id="password" type="password" autocomplete="current-password" required></label>
+      <p class="form-error" id="loginError" role="alert"></p>
+      <div class="demo-users">
+        <span class="muted" data-i18n="auth.demo"></span>
+        <button type="button" class="chip" data-user="owner">Owner</button>
+        <button type="button" class="chip" data-user="operator">Operator</button>
+        <button type="button" class="chip" data-user="analyst">Analyst</button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="ghost" id="loginCancel" data-i18n="common.cancel"></button>
+        <button type="submit" class="primary" id="loginSubmit" data-i18n="auth.login"></button>
+      </div>
+    </form>
+  </div>
+
+  <div class="tooltip hidden" id="tooltip"></div>
+  <div class="toast hidden" id="toast" role="status"></div>
+
+  <script src="/static/vendor/chart.umd.min.js"></script>
+  <script src="/static/vendor/d3.min.js"></script>
+  <script src="/static/vendor/topojson-client.min.js"></script>
+  <script src="/static/i18n.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

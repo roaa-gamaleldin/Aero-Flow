@@ -1,0 +1,78 @@
+# AeroFlow · Part 3 · Kafka + Kafka UI + Spark Structured Streaming
+#   docker compose up -d          start everything
+#   docker compose ps             see what is running
+#   docker compose logs -f spark  watch the Spark job
+#   docker compose down           stop (data in Kafka is kept in the "kafka-data" volume)
+#
+# PostgreSQL stays on your computer. Only Python on your computer talks to it
+# (producer + sink in run_stream.py), so no database network setup is needed.
+
+services:
+  kafka:
+    image: apache/kafka:3.9.1
+    container_name: aeroflow-kafka
+    ports:
+      - "9094:9094"                     # for programs on your computer (run_stream.py)
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller          # KRaft mode: no ZooKeeper needed
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_LOG_RETENTION_HOURS: 168                  # keep messages 7 days
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    container_name: aeroflow-kafka-ui
+    ports:
+      - "8080:8080"                     # open http://localhost:8080 to see topics and messages
+    environment:
+      KAFKA_CLUSTERS_0_NAME: aeroflow
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  spark:
+    image: apache/spark:3.5.7-python3
+    container_name: aeroflow-spark
+    user: root
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "4040:4040"                     # Spark UI: http://localhost:4040
+    volumes:
+      - ./spark:/app                    # the streaming job
+      - ./lake:/lake                    # Parquet output (bronze layer) + checkpoints
+      - ivy-cache:/root/.ivy2           # downloaded Kafka connector, kept between restarts
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+    command: >
+      /opt/spark/bin/spark-submit
+      --master local[2]
+      --conf spark.jars.ivy=/root/.ivy2
+      --conf spark.sql.shuffle.partitions=4
+      --conf spark.sql.session.timeZone=UTC
+      --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.7
+      /app/stream_job.py
+    restart: unless-stopped
+
+volumes:
+  kafka-data:
+  ivy-cache:
