@@ -1,0 +1,17 @@
+name: aeroflow
+version: "1.0"
+config-version: 2
+profile: aeroflow
+
+model-paths: ["models"]
+
+models:
+  aeroflow:
+    staging:
+      +materialized: view
+    dims:
+      +materialized: table
+    facts:
+      +materialized: table
+    marts:
+      +materialized: table

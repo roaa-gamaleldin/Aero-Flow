@@ -1,0 +1,152 @@
+x-hadoop-env: &hadoop-env
+  CORE-SITE.XML_fs.defaultFS: hdfs://namenode:8020
+  HDFS-SITE.XML_dfs.replication: "1"
+  HDFS-SITE.XML_dfs.permissions.enabled: "false"
+  HDFS-SITE.XML_dfs.namenode.rpc-bind-host: 0.0.0.0
+  HDFS-SITE.XML_dfs.namenode.name.dir: /hadoop/name
+  HDFS-SITE.XML_dfs.datanode.data.dir: /hadoop-dn/data
+  HDFS-SITE.XML_dfs.webhdfs.enabled: "true"
+
+x-spark: &spark
+  image: apache/spark:3.5.7-python3
+  user: root
+  volumes:
+    - ./batch:/app/batch
+    - ./streaming:/app/streaming
+    - ./source_files:/source_files:ro
+    - ./checks:/app/checks
+    - ./exports:/exports
+    - ivy-cache:/root/.ivy2
+
+services:
+  # ---------------- Data Lake (HDFS)
+  namenode:
+    image: apache/hadoop:3.4.1
+    hostname: namenode
+    command: ["hdfs", "namenode"]
+    user: root
+    ports: ["9870:9870"]
+    environment:
+      <<: *hadoop-env
+      ENSURE_NAMENODE_DIR: /hadoop/name
+    volumes: ["hdfs-name:/hadoop"]
+
+  datanode:
+    image: apache/hadoop:3.4.1
+    hostname: datanode
+    command: ["hdfs", "datanode"]
+    user: root
+    environment: *hadoop-env
+    volumes: ["hdfs-data:/hadoop-dn"]
+    depends_on: [namenode]
+
+  # ---------------- Streaming
+  kafka:
+    image: confluentinc/cp-kafka:7.7.1
+    hostname: kafka
+    ports: ["9094:9094"]
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    ports: ["8080:8080"]
+    environment:
+      KAFKA_CLUSTERS_0_NAME: aeroflow
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    depends_on: [kafka]
+
+  producer:
+    image: python:3.11-slim
+    volumes: ["./streaming:/app"]
+    command: sh -c "pip install -q kafka-python && python -u /app/producer.py"
+    depends_on: [kafka]
+
+  spark-streaming:
+    <<: *spark
+    ports: ["4040:4040"]
+    depends_on: [kafka, namenode, datanode]
+    restart: on-failure
+    command: >
+      /opt/spark/bin/spark-submit --master local[2]
+      --conf spark.jars.ivy=/root/.ivy2
+      --conf spark.sql.session.timeZone=UTC
+      --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.7
+      /app/streaming/spark_streaming.py
+
+  # ---------------- Batch
+  ingest:
+    <<: *spark
+    profiles: ["batch"]
+    entrypoint: ["python3", "-u", "/app/batch/ingest.py"]
+
+  spark-batch:
+    <<: *spark
+    profiles: ["batch"]
+    command: >
+      /opt/spark/bin/spark-submit --master local[*] --driver-memory 3g
+      --conf spark.sql.session.timeZone=UTC
+      /app/batch/spark_batch.py
+
+  checks:
+    <<: *spark
+    profiles: ["batch"]
+    command: >
+      /opt/spark/bin/spark-submit --master local[*]
+      --conf spark.sql.session.timeZone=UTC
+      /app/checks/quality_checks.py
+
+  # ---------------- Serving
+  hive:
+    image: apache/hive:4.0.1
+    hostname: hive
+    ports: ["10000:10000", "10002:10002"]
+    environment:
+      SERVICE_NAME: hiveserver2
+      HIVE_CUSTOM_CONF_DIR: /hive_custom_conf
+    volumes:
+      - ./hive/conf:/hive_custom_conf
+      - ./hive:/hive
+    depends_on: [namenode, datanode]
+
+  dbt:
+    image: python:3.11-slim
+    profiles: ["analytics"]
+    working_dir: /analytics
+    volumes: ["./analytics:/analytics"]
+    environment:
+      DBT_PROFILES_DIR: /analytics
+    entrypoint: ["sh", "/analytics/run.sh"]
+    depends_on: [hive]
+
+  dashboard:
+    image: python:3.11-slim
+    ports: ["8501:8501"]
+    volumes: ["./dashboard:/app"]
+    command: sh -c "pip install -q streamlit pandas 'pyhive[hive_pure_sasl]==0.7.0' && streamlit run /app/app.py --server.address 0.0.0.0"
+    depends_on: [hive]
+
+  website:
+    image: python:3.11-slim
+    ports: ["8050:8050"]
+    volumes: ["./website:/app"]
+    working_dir: /app
+    command: sh -c "pip install -q fastapi uvicorn kafka-python 'pyhive[hive_pure_sasl]==0.7.0' && python -u server.py"
+    depends_on: [hive]
+
+volumes:
+  hdfs-name:
+  hdfs-data:
+  ivy-cache:

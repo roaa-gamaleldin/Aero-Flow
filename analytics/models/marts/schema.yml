@@ -1,0 +1,63 @@
+version: 2
+
+models:
+  - name: dim_airport
+    columns:
+      - name: airport_iata
+        tests: [not_null, unique]
+  - name: dim_airline
+    columns:
+      - name: airline
+        tests: [not_null, unique]
+  - name: dim_passenger
+    columns:
+      - name: passenger_id
+        tests: [not_null, unique]
+  - name: dim_date
+    columns:
+      - name: date_day
+        tests: [not_null, unique]
+  - name: fct_flights
+    columns:
+      - name: flight_id
+        tests: [not_null, unique]
+      - name: origin
+        tests:
+          - relationships: {to: ref('dim_airport'), field: airport_iata}
+  - name: fct_flight_events
+    columns:
+      - name: event_id
+        tests: [not_null, unique]
+      - name: event_type
+        tests:
+          - accepted_values: {values: ['SCHEDULED', 'BOARDING', 'DEPARTED', 'ARRIVED', 'CANCELLED']}
+  - name: fct_bookings
+    columns:
+      - name: booking_id
+        tests: [not_null, unique]
+      - name: passenger_id
+        tests:
+          - relationships: {to: ref('dim_passenger'), field: passenger_id}
+  - name: fct_complaints
+    columns:
+      - name: complaint_id
+        tests: [not_null, unique]
+      - name: category
+        tests:
+          - accepted_values: {values: ['DELAY', 'CANCELLATION', 'BAGGAGE', 'SERVICE']}
+  - name: mart_airline_performance
+    columns:
+      - name: airline
+        tests: [not_null, unique]
+  - name: mart_airport_performance
+    columns:
+      - name: airport_iata
+        tests: [not_null, unique]
+  - name: mart_live_airport_status
+    columns:
+      - name: airport_iata
+        tests: [not_null, unique]
+  - name: mart_daily_trend
+    columns:
+      - name: date_day
+        tests: [not_null, unique]

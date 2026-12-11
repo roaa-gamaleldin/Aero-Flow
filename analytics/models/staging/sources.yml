@@ -1,0 +1,14 @@
+version: 2
+
+sources:
+  - name: lake
+    description: Data Lake processed layer, exposed by Hive
+    schema: aeroflow
+    tables:
+      - name: flights
+      - name: airports
+      - name: airport_daily
+      - name: flight_events
+      - name: airport_delay_15m
+      - name: bookings
+      - name: complaints

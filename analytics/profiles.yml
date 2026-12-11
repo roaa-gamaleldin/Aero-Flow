@@ -1,0 +1,10 @@
+aeroflow:
+  target: dev
+  outputs:
+    dev:
+      type: hive
+      host: hive
+      port: 10000
+      schema: analytics
+      use_http_transport: false
+      threads: 1
